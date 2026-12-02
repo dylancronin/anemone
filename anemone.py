@@ -149,7 +149,10 @@ def run_pls(script_dir, config, outdir, counts_file, metadata_file, taxonomy_fil
                 with open(longform_path, mode='r') as f:
                     reader = csv.DictReader(f)
                     for row in reader:
-                        p_adj = float(row.get('p.adj', 1.0))
+                        adjusted_p = row.get('p.adj', 1.0)
+                        if adjusted_p in ('NA', ''):
+                            continue
+                        p_adj = float(adjusted_p)
                         correlation = float(row.get('Correlation', 0.0))
                         if p_adj < 0.05 and correlation >= min_cor:
                             # Strip 'ME' prefix from module name if present (e.g., MEblue -> blue)

@@ -112,9 +112,13 @@ if (ncol(metadata_traits) == 0) {
 
 # 6. Compute Pearson Correlation and Student p-values
 cat("Calculating module-trait correlations...\n")
-nSamples <- nrow(pops_sub)
-moduleTraitCor <- cor(pops_sub, metadata_traits, use = "p")
-moduleTraitPvalue <- corPvalueStudent(moduleTraitCor, nSamples)
+moduleTraitCor <- cor(pops_sub, metadata_traits, use = "pairwise.complete.obs")
+pair_n <- crossprod(!is.na(as.matrix(pops_sub)), !is.na(as.matrix(metadata_traits)))
+moduleTraitPvalue <- matrix(NA_real_, nrow(moduleTraitCor), ncol(moduleTraitCor),
+                            dimnames = dimnames(moduleTraitCor))
+testable <- pair_n >= 3 & is.finite(moduleTraitCor)
+moduleTraitPvalue[testable] <- corPvalueStudent(pmin(1, abs(moduleTraitCor[testable])),
+                                               pair_n[testable])
 
 
 # 8. Write Long-form Output Table with FDR BH correction
@@ -129,6 +133,7 @@ long_form <- data.frame(
   Correlation = as.vector(moduleTraitCor),
   P_value = as.vector(moduleTraitPvalue),
   p.adj = p_adj_values,
+  N = as.vector(pair_n),
   stringsAsFactors = FALSE
 )
 long_csv <- file.path(outdir, "longform_module_trait_table.csv")
@@ -138,8 +143,7 @@ cat(sprintf("Long-form table with BH adjustment saved to: %s\n", long_csv))
 # 9. Plot Eigengene-Trait Relationships Heatmap
 cat("Generating heatmap plot...\n")
 # Calculate FDR adjusted p-values (q-values) matrix for display
-p_adj_vector <- p.adjust(as.vector(moduleTraitPvalue), method = "BH")
-moduleTraitPadj <- matrix(p_adj_vector, nrow = nrow(moduleTraitPvalue), ncol = ncol(moduleTraitPvalue))
+moduleTraitPadj <- matrix(p_adj_values, nrow = nrow(moduleTraitPvalue), ncol = ncol(moduleTraitPvalue))
 
 textMatrix <- paste0(
   signif(moduleTraitCor, 2),
